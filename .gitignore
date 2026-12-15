@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project-specific
+data/
+*.csv
+*.parquet
+*.db
+
+# ML artifacts
+mlruns/
+models/
+*.pkl
+*.joblib
+
+# Secrets
+*.pem
+*.key
+
+# OS
+.DS_Store

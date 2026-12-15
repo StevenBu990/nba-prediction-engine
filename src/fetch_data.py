@@ -1,4 +1,8 @@
 
+"""
+Gets raw data form API and cleans it into games.csv
+"""
+
 import pandas as pd
 import time
 from nba_api.stats.endpoints import leaguegamefinder
@@ -6,6 +10,8 @@ from pathlib import Path
 
 DEFAULT_SEASONS = ["2021-22", "2022-23", "2023-24", "2024-25",
                        "2025-26", "2026-27"]
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
 
 def fetch_season(season):
     finder = leaguegamefinder.LeagueGameFinder(
@@ -61,7 +67,7 @@ def build_games(raw):
     return merged
 
 if __name__ == "__main__":
-    Path("data").mkdir(parents=True, exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     result = []
 
     for season in DEFAULT_SEASONS:
@@ -74,7 +80,7 @@ if __name__ == "__main__":
     
     combined = pd.concat(result, ignore_index=True)
 
-    combined.to_csv("data/games.csv", index=False)
+    combined.to_csv(DATA_DIR / "games.csv", index=False)
 
     print(combined.shape)
     print(combined["GAME_DATE"].min(), combined["GAME_DATE"].max())
