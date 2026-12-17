@@ -53,13 +53,14 @@ nba-prediction-engine/
 │   ├── features.py     # games.csv → data/features.csv (pregame features)
 │   └── train.py        # train + evaluate on held-out seasons
 ├── data/               # generated, not committed
+├── requirements.txt
 └── README.md
 ```
 
 ## How to run
 
 ```bash
-pip install nba_api pandas numpy scikit-learn
+pip install -r requirements.txt
 python src/fetch_data.py    # download and clean game data
 python src/features.py      # build features
 python src/train.py         # train and evaluate
