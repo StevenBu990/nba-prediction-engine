@@ -3,6 +3,7 @@ import pandas as pd
 from pathlib import Path
 from features import FEATURE_COLS
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import brier_score_loss
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -23,9 +24,12 @@ def split_by_season(df, test_season):
 def train_and_predict(train, test):
     model = LogisticRegression()
     model.fit(train[FEATURE_COLS], train["HOME_WIN"])
+
+    probs = model.predict_proba(test[FEATURE_COLS])
+
     pred = model.predict(test[FEATURE_COLS])
 
-    return pred
+    return pred, probs[:, 1]
 
 if __name__ == "__main__":
     df = load_features()
@@ -34,8 +38,11 @@ if __name__ == "__main__":
 
         baseline = test["HOME_WIN"].mean()
 
-        preds = train_and_predict(train, test)
+        preds, home_probs = train_and_predict(train, test)
         accuracy = (preds == test["HOME_WIN"]).mean()
+        brier = brier_score_loss(test["HOME_WIN"], home_probs)
+        train_rate = train["HOME_WIN"].mean()
+        brier_baseline = brier_score_loss(test["HOME_WIN"], [train_rate] * len(test))
 
-        print(season, len(train), len(test), "baseline:",
-              round(baseline, 4), "model:", round(accuracy, 4))
+        print(f"{season} | accuracy: baseline {baseline:.4f}, model {accuracy:.4f} "
+              f"| brier: baseline {brier_baseline:.4f}, model {brier:.4f}")
