@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-TEST_SEASON = 22025
+TEST_SEASONS = [22024, 22025]
 
 def load_features():
     df = pd.read_csv(DATA_DIR / "features.csv", parse_dates=['GAME_DATE'],
@@ -14,9 +14,9 @@ def load_features():
     
     return df
 
-def split_by_season(df):
-    test = df[ df["SEASON_ID"] == TEST_SEASON ]
-    train = df[ df["SEASON_ID"] < TEST_SEASON ]
+def split_by_season(df, test_season):
+    test = df[ df["SEASON_ID"] == test_season ]
+    train = df[ df["SEASON_ID"] < test_season ]
 
     return train, test
 
@@ -29,13 +29,13 @@ def train_and_predict(train, test):
 
 if __name__ == "__main__":
     df = load_features()
-    train, test = split_by_season(df)
+    for season in TEST_SEASONS:
+        train, test = split_by_season(df, season)
 
-    baseline = test["HOME_WIN"].mean()
+        baseline = test["HOME_WIN"].mean()
 
-    preds = train_and_predict(train, test)
-    accuracy = (preds == test["HOME_WIN"]).mean()
+        preds = train_and_predict(train, test)
+        accuracy = (preds == test["HOME_WIN"]).mean()
 
-    print(len(train), len(test))
-    print("baseline:", round(baseline, 4))
-    print("model:   ", round(accuracy, 4))
+        print(season, len(train), len(test), "baseline:",
+              round(baseline, 4), "model:", round(accuracy, 4))
