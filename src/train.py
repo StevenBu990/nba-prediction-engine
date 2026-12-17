@@ -1,4 +1,5 @@
 
+import numpy as np
 import pandas as pd
 from pathlib import Path
 from features import FEATURE_COLS
@@ -31,6 +32,18 @@ def train_and_predict(train, test):
 
     return pred, probs[:, 1]
 
+def calibration_table(test, home_probs):
+    results = pd.DataFrame({"prob": home_probs,
+                            "actual": test["HOME_WIN"].values,})
+    results["bucket"] = pd.cut(results["prob"], bins=np.linspace(start=0, stop=1, num=11))
+
+    table = results.groupby("bucket", observed=True).agg(
+        predicted=("prob", "mean"),
+        actual=("actual", "mean"),
+        games=("prob", "count"),
+    )
+    return table
+
 if __name__ == "__main__":
     df = load_features()
     for season in TEST_SEASONS:
@@ -43,6 +56,10 @@ if __name__ == "__main__":
         brier = brier_score_loss(test["HOME_WIN"], home_probs)
         train_rate = train["HOME_WIN"].mean()
         brier_baseline = brier_score_loss(test["HOME_WIN"], [train_rate] * len(test))
+
+        table = calibration_table(test, home_probs)
+
+        print(table)
 
         print(f"{season} | accuracy: baseline {baseline:.4f}, model {accuracy:.4f} "
               f"| brier: baseline {brier_baseline:.4f}, model {brier:.4f}")
