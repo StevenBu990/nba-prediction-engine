@@ -5,10 +5,12 @@ from pathlib import Path
 from features import FEATURE_COLS
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-TEST_SEASONS = [22024, 22025]
+TEST_SEASONS = [22023, 22024, 22025]
 
 def load_features():
     df = pd.read_csv(DATA_DIR / "features.csv", parse_dates=['GAME_DATE'],
@@ -23,14 +25,19 @@ def split_by_season(df, test_season):
     return train, test
 
 def train_and_predict(train, test):
-    model = LogisticRegression()
+    model = make_pipeline(StandardScaler(), LogisticRegression())
     model.fit(train[FEATURE_COLS], train["HOME_WIN"])
 
     probs = model.predict_proba(test[FEATURE_COLS])
 
     pred = model.predict(test[FEATURE_COLS])
 
-    return pred, probs[:, 1]
+    return pred, probs[:, 1], model
+
+def show_coefficients(model):
+    coefs = model.named_steps["logisticregression"].coef_[0]
+    for name, value in sorted(zip(FEATURE_COLS, coefs), key=lambda x: abs(x[1]), reverse=True):
+        print(f"{name:20s} {value:+.3f}")
 
 def calibration_table(test, home_probs):
     results = pd.DataFrame({"prob": home_probs,
@@ -51,13 +58,15 @@ if __name__ == "__main__":
 
         baseline = test["HOME_WIN"].mean()
 
-        preds, home_probs = train_and_predict(train, test)
+        preds, home_probs, model = train_and_predict(train, test)
         accuracy = (preds == test["HOME_WIN"]).mean()
         brier = brier_score_loss(test["HOME_WIN"], home_probs)
         train_rate = train["HOME_WIN"].mean()
         brier_baseline = brier_score_loss(test["HOME_WIN"], [train_rate] * len(test))
 
         table = calibration_table(test, home_probs)
+
+        show_coefficients(model)
 
         print(table)
 
