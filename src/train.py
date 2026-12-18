@@ -70,5 +70,5 @@ if __name__ == "__main__":
 
         print(table)
 
-        print(f"{season} | accuracy: baseline {baseline:.4f}, model {accuracy:.4f} "
+        print(f"{season} | train games: {len(train)} | accuracy: baseline {baseline:.4f}, model {accuracy:.4f} "
               f"| brier: baseline {brier_baseline:.4f}, model {brier:.4f}")
