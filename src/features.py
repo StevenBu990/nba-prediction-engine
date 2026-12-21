@@ -2,7 +2,7 @@
 """
 Reads games.csv and builds pregame model features into features.csv.
 Features (for both home and away teams):
-- average point differential over the previous WINDOW games
+- average point differential over the previous WINDOWS games
 - rest days since previous game (capped at 5) and back-to-back flag
 """
 
@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-WINDOW = 10
-FEATURE_COLS = ["HOME_PT_DIFF_L10", "AWAY_PT_DIFF_L10", "HOME_REST_DAYS",
-                "HOME_B2B", "AWAY_REST_DAYS", "AWAY_B2B"]
+WINDOWS = [20]
+STAT_NAMES = [f"PT_DIFF_L{w}" for w in WINDOWS] + ["REST_DAYS", "B2B"]
+FEATURE_COLS = [f"HOME_{c}" for c in STAT_NAMES] + [f"AWAY_{c}" for c in STAT_NAMES]
 
 def load_games():
     df = pd.read_csv(DATA_DIR / 'games.csv', parse_dates=['GAME_DATE'],
@@ -40,7 +40,11 @@ def build_team_games(df):
 def add_rolling_features(team_games):
     team_games = team_games.copy()
     team_games["PT_DIFF"] = team_games["PTS_FOR"] - team_games["PTS_AGAINST"]
-    team_games["PT_DIFF_L10"] = team_games.groupby("TEAM")["PT_DIFF"].transform(lambda s: s.shift(1).rolling(WINDOW).mean())
+
+    for w in WINDOWS:
+        team_games[f"PT_DIFF_L{w}"] = team_games.groupby("TEAM")["PT_DIFF"].transform(
+        lambda s: s.shift(1).rolling(w).mean()
+    )
 
     return team_games
 
@@ -53,15 +57,16 @@ def add_rest_features(team_games):
 
 def attach_features(df, team_games):
     n_games=len(df)
-    feats = team_games[["GAME_ID", "TEAM", "PT_DIFF_L10", "REST_DAYS",
-                        "B2B"]]
-    home_feats = feats.rename(columns={"PT_DIFF_L10": "HOME_PT_DIFF_L10",
-                                       "REST_DAYS": "HOME_REST_DAYS", "B2B": "HOME_B2B"})
+    
+    window_cols = [f"PT_DIFF_L{w}" for w in WINDOWS]    # with WINDOWS=[20] -> ["PT_DIFF_L20"]
+    stat_cols = window_cols + ["REST_DAYS", "B2B"]
+    feats = team_games[["GAME_ID", "TEAM"] + stat_cols]
+
+    home_feats = feats.rename(columns={c: f"HOME_{c}" for c in stat_cols})
     df = df.merge(home_feats, left_on=["GAME_ID", "HOME_TEAM_ABBREVIATION"],
               right_on=["GAME_ID", "TEAM"], how="left").drop(columns=["TEAM"])
     
-    away_feats = feats.rename(columns={"PT_DIFF_L10": "AWAY_PT_DIFF_L10",
-                                       "REST_DAYS": "AWAY_REST_DAYS", "B2B": "AWAY_B2B"})
+    away_feats = feats.rename(columns={c: f"AWAY_{c}" for c in stat_cols})
     df = df.merge(away_feats, left_on=["GAME_ID", "AWAY_TEAM_ABBREVIATION"],
               right_on=["GAME_ID", "TEAM"], how="left").drop(columns=["TEAM"])
     assert len(df) == n_games, "merge changed the number of games"
