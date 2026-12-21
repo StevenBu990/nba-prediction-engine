@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
-WINDOWS = [20]
+WINDOWS = [30]
 STAT_NAMES = [f"PT_DIFF_L{w}" for w in WINDOWS] + ["REST_DAYS", "B2B"]
 FEATURE_COLS = [f"HOME_{c}" for c in STAT_NAMES] + [f"AWAY_{c}" for c in STAT_NAMES]
 
