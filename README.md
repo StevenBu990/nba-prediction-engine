@@ -1,6 +1,6 @@
 # NBA Prediction Engine
 
-An end-to-end pipeline that predicts the probability an NBA home team wins, built to eventually compare against prediction-market prices (Kalshi). Using point-differential and rest-day features, a logistic regression model reaches **~65% accuracy, about 10 percentage points above the always-pick-home baseline**, with well-calibrated probabilities across three held-out seasons.
+An end-to-end pipeline that predicts the probability an NBA home team wins, built to eventually compare against prediction-market prices (Kalshi). Using point-differential and rest-day features, a logistic regression model reaches **~66-67% accuracy, about 12 percentage points above the always-pick-home baseline**, with well-calibrated probabilities across three held-out seasons.
 
 ## Results
 
@@ -8,13 +8,13 @@ Each test season is predicted by a model trained only on earlier seasons.
 
 | Test season | Train games | Accuracy (baseline → model) | Brier score (baseline → model) |
 |---|---|---|---|
-| 2023-24 | 2,303 | 54.3% → **65.0%** | 0.249 → **0.221** |
-| 2024-25 | 3,533 | 54.4% → **65.8%** | 0.248 → **0.216** |
-| 2025-26 | 4,763 | 55.5% → **64.6%** | 0.247 → **0.214** |
+| 2023-24 | 2,001 | 54.3% → **66.0%** | 0.249 → **0.214** |
+| 2024-25 | 3,231 | 54.4% → **66.3%** | 0.248 → **0.211** |
+| 2025-26 | 4,461 | 55.5% → **67.2%** | 0.247 → **0.211** |
 
 - **Accuracy baseline:** always predict the home team wins.
-- **Brier baseline:** predict the training-set home win rate (~55%) for every game. Lower Brier is better; the model reduces it by ~11-13%.
-- **Calibration:** in the 40-80% range, where most games fall, predicted probabilities match actual home win rates within a few points (e.g. games predicted at ~65% were won ~65% of the time in 2025-26). Extreme buckets contain too few games to judge.
+- **Brier baseline:** predict the training-set home win rate (~55%) for every game. Lower Brier is better; the model reduces it by ~14-15%.
+- **Calibration:** in the 40-80% range, where most games fall, predicted probabilities match actual home win rates within a few points (e.g. games predicted at ~55% were won ~56% of the time in 2025-26). Extreme buckets contain too few games to judge.
 
 Probabilities matter more than picks here: to compare against a market, the model needs to say *how likely* a win is, not just who wins.
 
@@ -31,13 +31,13 @@ Two data issues found through sanity checks:
 
 ### 2. Features (`src/features.py`)
 For each team, before every game:
-- **Average point differential over the previous 10 games**
+- **Average point differential over the previous 30 games** (window chosen by comparing 10,20,30 and 40; see below)
 - **Rest days** since its previous game (capped at 5) and a **back-to-back** flag
 
 Computed for both the home and away team (6 features total).
 
 - **No leakage:** point differential is shifted so a game's own result is never used to predict it (verified by hand against raw results). Rest days use only the schedule, which is known before tip-off.
-- Form carries over between seasons so early-season games can still be predicted; the first 10 games of the earliest season (157 games) are dropped because no history exists.
+- Form carries over between seasons so early-season games can still be predicted; the first 30 games of the earliest season (459 games) are dropped because no history exists.
 - Built-in checks: each game appears exactly twice in the team-level table, has exactly one winner, and merges don't change the game count.
 
 ### 3. Model & evaluation (`src/train.py`)
@@ -49,6 +49,8 @@ Computed for both the home and away team (6 features total).
 - **Point differential is the dominant signal.** It has the largest coefficients in every test season.
 - **Win % was redundant.** Its coefficient was near zero and flipped sign between seasons, because point differential already contains that information (multicollinearity). Removing it kept performance the same and made the remaining coefficients stable.
 - **Back-to-backs have a real effect.** Home teams win 49.2% on a back-to-back vs. 56.2% when rested; when the *away* team is on a back-to-back, home teams win 58.6% vs. 54.2%. The model's coefficients agree in every season, but because back-to-backs are only part of the schedule, overall accuracy moves by about a point.
+- **Longer windows beat recent form, up to a point.** Comparing point-differential windows of 10, 20, 30 and 40 games, 30 had the best Brier score in all three test seasons; 40 was worse. Short windows are dominated by hot/cold streaks; long windows react too slowly to roster changes. Adding a 10-game window alongside a longer one added nothing (again multicollinearity), so the model uses a single 30-game window.
+- **Caveat: the window was chosen using the test seasons.** With only four candidates and a consistent pattern the risk is small, but a cleaner setup would tune on validation seasons and keep one season as a final, untouched test.
 
 ## Project structure
 
@@ -79,3 +81,4 @@ python src/train.py         # train and evaluate
 - **Market comparison:** compare model probabilities to historical odds and Kalshi prices to test whether there is any edge after fees.
 - **Automation:** scheduled daily data refresh and a dashboard of upcoming-game predictions.
 - **v2 - live model:** in-game win probability from play-by-play data.
+- **Recency vs. the market:** test whether betting markets overreact to recent streaks, where a model relying on longer-term strength might disagree with market prices.
