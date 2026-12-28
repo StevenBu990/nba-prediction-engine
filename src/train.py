@@ -51,6 +51,11 @@ def calibration_table(test, home_probs):
     )
     return table
 
+def train_model(train):
+    model = make_pipeline(StandardScaler(), LogisticRegression())
+    model.fit(train[FEATURE_COLS], train["HOME_WIN"])
+    return model
+
 if __name__ == "__main__":
     df = load_features()
     for season in TEST_SEASONS:
