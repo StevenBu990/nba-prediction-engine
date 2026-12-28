@@ -1,7 +1,7 @@
 
 import pandas as pd
 from nba_api.live.nba.endpoints import scoreboard
-from features import load_games, build_team_games, add_rolling_features, WINDOWS, FEATURE_COLS
+from features import load_games, build_team_games, add_rolling_features, WINDOWS, FEATURE_COLS, DATA_DIR
 from train import load_features, train_model
 
 def get_todays_games():
@@ -58,6 +58,22 @@ def attach_current_features(games, team_features):
 
     return games
 
+def save_predictions(games):
+    path = DATA_DIR / "predictions.csv"
+    
+    out = games.copy()
+    out["PREDICTION_DATE"] = pd.Timestamp.today().normalize()
+    out = out[["PREDICTION_DATE", "GAME_ID", "HOME_TEAM", "AWAY_TEAM"]
+              + FEATURE_COLS + ["HOME_WIN_PROB", "AWAY_WIN_PROB"]]
+    
+    if path.exists():
+        old = pd.read_csv(path, dtype={"GAME_ID": str}, parse_dates=["PREDICTION_DATE"])
+        out = pd.concat([old, out], ignore_index=True)
+    
+    out = out.drop_duplicates(subset=["GAME_ID"], keep="last")
+    out.to_csv(path, index=False)
+    return out
+
 
 if __name__ == "__main__":
     games = get_todays_games()
@@ -74,3 +90,6 @@ if __name__ == "__main__":
         games["HOME_WIN_%"] = (games["HOME_WIN_PROB"] * 100).round(1)
         games["AWAY_WIN_%"] = (games["AWAY_WIN_PROB"] * 100).round(1)
         print(games[["HOME_TEAM", "AWAY_TEAM", "HOME_WIN_%", "AWAY_WIN_%"]])
+
+        log = save_predictions(games)
+        print(f"saved {len(games)} predictions ({len(log)} total in log)")
