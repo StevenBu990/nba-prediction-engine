@@ -31,7 +31,7 @@ Two data issues found through sanity checks:
 
 ### 2. Features (`src/features.py`)
 For each team, before every game:
-- **Average point differential over the previous 30 games** (window chosen by comparing 10,20,30 and 40; see below)
+- **Average point differential over the previous 30 games** (window chosen by comparing 10, 20, 30 and 40; see below)
 - **Rest days** since its previous game (capped at 5) and a **back-to-back** flag
 
 Computed for both the home and away team (6 features total).
@@ -44,6 +44,11 @@ Computed for both the home and away team (6 features total).
 - Logistic regression with standardized features (`StandardScaler` + `LogisticRegression` in a scikit-learn pipeline, so scaling is learned from training data only).
 - **Season-based split, not random.** A random split would let the model train on games from later in the season than the ones it's tested on, which inflates results and can't happen in real forecasting. Each test season uses only earlier seasons for training.
 - Metrics: accuracy, Brier score, and a calibration table, each compared against its own baseline.
+
+### 4. Daily predictions (`src/predict.py`)
+- Pulls today's schedule from the NBA live scoreboard and keeps only games that haven't started.
+- Computes each team's current features (last-30-game point differential, rest days, back-to-back) using the same functions and constants as training, to avoid training/serving skew.
+- Retrains on all completed games, predicts home-win probabilities, and appends them to a prediction log for later live evaluation.
 
 ## What I learned
 - **Point differential is the dominant signal.** It has the largest coefficients in every test season.
@@ -59,7 +64,8 @@ nba-prediction-engine/
 ├── src/
 │   ├── fetch_data.py   # NBA.com → data/games.csv (one row per game)
 │   ├── features.py     # games.csv → data/features.csv (pregame features)
-│   └── train.py        # train + evaluate on held-out seasons
+│   ├── train.py        # train + evaluate on held-out seasons
+│   └── predict.py      # today's games → home-win probabilities, logged to data/predictions.csv
 ├── data/               # generated, not committed
 ├── requirements.txt
 ├── notebooks/
@@ -74,6 +80,8 @@ pip install -r requirements.txt
 python src/fetch_data.py    # download and clean game data
 python src/features.py      # build features
 python src/train.py         # train and evaluate
+python src/predict.py       # predict today's games and log them
+# To make daily predictions, run fetch_data.py, features.py, and predict.py each day.
 ```
 
 ## Next steps
@@ -82,3 +90,4 @@ python src/train.py         # train and evaluate
 - **Automation:** scheduled daily data refresh and a dashboard of upcoming-game predictions.
 - **v2 - live model:** in-game win probability from play-by-play data.
 - **Recency vs. the market:** test whether betting markets overreact to recent streaks, where a model relying on longer-term strength might disagree with market prices.
+- **Live evaluation:** grade logged predictions against actual results (forward testing on games the model has never seen).
