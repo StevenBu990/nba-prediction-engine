@@ -18,6 +18,13 @@ Each test season is predicted by a model trained only on earlier seasons.
 
 Probabilities matter more than picks here: to compare against a market, the model needs to say *how likely* a win is, not just who wins.
 
+### Live results (forward test)
+| Period | Games graded | Accuracy | Brier |
+|---|---|---|---|
+| Dec 28, 2026 – present | 4 | 100% | 0.140 |
+
+Small sample: with only 4 games, a perfect record is mostly luck (~16% chance given the model's own probabilities). Expect accuracy to settle near the backtest's ~66% as games accumulate. Updated periodically.
+
 ## How it works
 
 ### 1. Data (`src/fetch_data.py`)
@@ -50,6 +57,10 @@ Computed for both the home and away team (6 features total).
 - Computes each team's current features (last-30-game point differential, rest days, back-to-back) using the same functions and constants as training, to avoid training/serving skew.
 - Retrains on all completed games, predicts home-win probabilities, and appends them to a prediction log for later live evaluation.
 
+### 5. Live evaluation (`src/evaluate_live.py`)
+- Joins the prediction log to actual results by `GAME_ID`, keeping only games that have finished.
+- Reports accuracy and Brier score on games the model has never seen when it made the prediction: true forward testing.
+
 ## What I learned
 - **Point differential is the dominant signal.** It has the largest coefficients in every test season.
 - **Win % was redundant.** Its coefficient was near zero and flipped sign between seasons, because point differential already contains that information (multicollinearity). Removing it kept performance the same and made the remaining coefficients stable.
@@ -65,7 +76,8 @@ nba-prediction-engine/
 │   ├── fetch_data.py   # NBA.com → data/games.csv (one row per game)
 │   ├── features.py     # games.csv → data/features.csv (pregame features)
 │   ├── train.py        # train + evaluate on held-out seasons
-│   └── predict.py      # today's games → home-win probabilities, logged to data/predictions.csv
+│   ├── predict.py      # today's games → home-win probabilities, logged to data/predictions.csv
+│   └── evaluate_live.py  # grades logged predictions against actual results
 ├── data/               # generated, not committed
 ├── requirements.txt
 ├── notebooks/
@@ -81,7 +93,8 @@ python src/fetch_data.py    # download and clean game data
 python src/features.py      # build features
 python src/train.py         # train and evaluate
 python src/predict.py       # predict today's games and log them
-# To make daily predictions, run fetch_data.py, features.py, and predict.py each day.
+python src/evaluate_live.py # grade past predictions
+# Daily routine: fetch_data.py → features.py → predict.py → evaluate_live.py
 ```
 
 ## Next steps
